@@ -591,6 +591,115 @@ button {
   margin-top: 2px;
 }
 
+/* ==================== COMPACT GOAL PROGRESS BAR ==================== */
+.goal-strip {
+  background: var(--paper);
+  border: 1px solid rgba(169, 131, 68, 0.42);
+  border-left: 4px solid var(--brass);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.goal-strip.is-complete {
+  background: var(--profit-bg);
+  border-color: rgba(23, 102, 69, 0.35);
+  border-left-color: var(--profit);
+}
+
+.goal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.goal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.goal-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-deadline {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--brass-bg);
+  color: var(--pine);
+  border: 1px solid rgba(169, 131, 68, 0.35);
+}
+
+.goal-deadline.is-urgent {
+  background: var(--expense-bg);
+  color: var(--expense);
+  border-color: rgba(166, 52, 41, 0.25);
+}
+
+.goal-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.goal-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--travertine);
+  overflow: hidden;
+}
+
+.goal-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass) 0%, var(--pine) 100%);
+  transition: width 0.35s ease;
+}
+
+.goal-strip.is-complete .goal-fill {
+  background: var(--profit);
+}
+
+.goal-pct {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--pine);
+  min-width: 52px;
+  text-align: right;
+}
+
+.goal-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--ink-sec);
+}
+
+.goal-meta strong {
+  color: var(--ink);
+}
+
 /* ==================== ARCHITECTURAL LEDGER KPI STRIP ==================== */
 .ledger-strip {
   background: var(--paper);

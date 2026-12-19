@@ -58,6 +58,7 @@
     projects: [],
     transactions: [],
     transfers: [],
+    goals: [],
     realtimeChannel: null,
     refreshTimer: null,
     filters: {
@@ -315,22 +316,25 @@
 
   // ==================== DATA LOADING & REALTIME ====================
   async function loadAllData() {
-    const [pRes, prRes, tRes, trRes] = await Promise.all([
+    const [pRes, prRes, tRes, trRes, gRes] = await Promise.all([
       db.from("partners").select("*").order("id", { ascending: true }),
       db.from("projects").select("*").order("created_at", { ascending: false }),
       db.from("transactions").select("*").order("txn_date", { ascending: false }).order("id", { ascending: false }),
       db.from("partner_transfers").select("*").order("transfer_date", { ascending: false }).order("id", { ascending: false }),
+      db.from("company_goals").select("*").eq("is_active", true).order("id", { ascending: true }),
     ]);
 
     if (pRes.error) throw pRes.error;
     if (prRes.error) throw prRes.error;
     if (tRes.error) throw tRes.error;
     if (trRes.error) throw trRes.error;
+    if (gRes.error) throw gRes.error;
 
     state.partners = pRes.data || [];
     state.projects = prRes.data || [];
     state.transactions = tRes.data || [];
     state.transfers = trRes.data || [];
+    state.goals = gRes.data || [];
 
     state.me = state.partners.find((p) => p.user_id === state.session.user.id && p.is_active) || null;
     if (!state.me) {
@@ -359,6 +363,7 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, scheduleRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "partner_transfers" }, scheduleRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "partners" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "company_goals" }, scheduleRefresh)
       .subscribe();
   }
 
@@ -412,6 +417,90 @@
     else if (state.activeTab === "partners") main.innerHTML = renderPartnersTab(m);
     else if (state.activeTab === "approvals") main.innerHTML = renderApprovalsTab(m);
     bindTabEvents();
+  }
+
+  // ==================== GOAL BAR RENDERER ====================
+  function renderGoalStrip(m) {
+    if (!state.goals.length) {
+      return isAdmin()
+        ? `<div class="goal-strip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <span style="font-size:0.86rem;color:var(--ink-sec);">Henüz aktif bir hedef tanımlanmadı.</span>
+            <button type="button" class="btn btn-outline btn-sm" data-edit-goal="new">+ Hedef Ekle</button>
+          </div>`
+        : "";
+    }
+
+    const metricLabels = {
+      net_profit: "Net Kâr",
+      total_income: "Toplam Ciro",
+      contract_revenue: "Anlaşmalı Ciro",
+      manual: "Biriken Tutar",
+    };
+
+    return state.goals.map((g) => {
+      const target = Number(g.target_amount) || 1;
+      let rawVal = 0;
+      if (g.metric_type === "total_income") rawVal = m.totalIncome;
+      else if (g.metric_type === "contract_revenue") rawVal = m.totalContractRevenue;
+      else if (g.metric_type === "manual") rawVal = Number(g.manual_amount) || 0;
+      else rawVal = m.netProfit;
+
+      const progressVal = Math.max(0, rawVal);
+      const pct = Math.min(100, (progressVal / target) * 100);
+      const remaining = Math.max(0, target - progressVal);
+      const isComplete = progressVal >= target;
+
+      let deadlineHtml = "";
+      let dailyPaceHtml = "";
+      if (g.deadline) {
+        const now = new Date();
+        const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const parts = String(g.deadline).slice(0, 10).split("-").map(Number);
+        const dlUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+        const daysLeft = Math.ceil((dlUtc - todayUtc) / 86400000);
+        const urgent = !isComplete && daysLeft <= 14;
+        const daysText = isComplete
+          ? "Hedef Tamamlandı"
+          : daysLeft > 0
+          ? `${daysLeft} gün kaldı`
+          : daysLeft === 0
+          ? "Bugün son gün"
+          : `${Math.abs(daysLeft)} gün geçti`;
+        deadlineHtml = `<span class="goal-deadline ${urgent ? "is-urgent" : ""}">Son gün: ${formatDate(g.deadline)} · ${daysText}</span>`;
+        if (!isComplete && daysLeft > 0) {
+          const perDay = remaining / daysLeft;
+          dailyPaceHtml = `<span>Günlük tempo: <strong class="num">~${formatTL(perDay)} / gün</strong></span>`;
+        }
+      }
+
+      return `<section class="goal-strip ${isComplete ? "is-complete" : ""}" aria-label="Hedef takip çubuğu">
+        <div class="goal-top">
+          <div class="goal-title-group">
+            <span class="badge ${isComplete ? "badge-profit" : "badge-pine"}">Hedef</span>
+            <span class="goal-title">${esc(g.title)}</span>
+            <span class="badge badge-neutral">${metricLabels[g.metric_type] || "Net Kâr"}</span>
+          </div>
+          <div class="goal-right-group">
+            ${deadlineHtml}
+            ${isAdmin() ? `<button type="button" class="icon-btn" data-edit-goal="${g.id}">Düzenle</button>` : ""}
+          </div>
+        </div>
+        <div class="goal-bar-row">
+          <div class="goal-track">
+            <div class="goal-fill" style="width:${pct > 0 ? Math.max(2, pct) : 0}%"></div>
+          </div>
+          <div class="goal-pct num">%${pct.toFixed(1)}</div>
+        </div>
+        <div class="goal-meta">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;">
+            <span>Mevcut (${metricLabels[g.metric_type] || "Net Kâr"}): <strong class="num">${formatTL(rawVal)}</strong></span>
+            <span>Hedef: <strong class="num">${formatTL(target)}</strong></span>
+            <span>Kalan: <strong class="num">${formatTL(remaining)}</strong></span>
+          </div>
+          ${dailyPaceHtml}
+        </div>
+      </section>`;
+    }).join("");
   }
 
   // ==================== TAB 1: ÖZET ====================
@@ -509,6 +598,8 @@
       </div>
 
       ${pendingBanner}
+
+      ${renderGoalStrip(m)}
 
       <section class="ledger-strip" aria-label="Temel finansal göstergeler">
         <div class="ledger-metric is-focal">
@@ -1806,6 +1897,91 @@
     showToast("Excel raporu indirildi.", "success");
   }
 
+  // ==================== MODALS: GOAL EDITOR (ADMIN) ====================
+  function openGoalModal(goalId = null) {
+    if (!isAdmin()) return;
+    const existing = goalId && goalId !== "new" ? state.goals.find((g) => Number(g.id) === Number(goalId)) : null;
+    const metric = existing ? existing.metric_type : "net_profit";
+
+    openModal(`
+      <div class="modal-head">
+        <h3>${existing ? "Hedefi Düzenle" : "Yeni Hedef Ekle"}</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Kapat">×</button>
+      </div>
+      <form id="goalForm">
+        <div class="modal-body">
+          <div class="field">
+            <label for="goalTitle">Hedef Başlığı</label>
+            <input id="goalTitle" type="text" required placeholder="Örn: Mame'nin Bedelli Parası" value="${existing ? esc(existing.title) : ""}" />
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="goalTarget">Hedef Tutarı (₺)</label>
+              <input id="goalTarget" type="number" step="0.01" min="1" required value="${existing ? esc(existing.target_amount) : "500000"}" />
+            </div>
+            <div class="field">
+              <label for="goalDeadline">Son Gün (Tarih)</label>
+              <input id="goalDeadline" type="date" value="${existing?.deadline ? esc(existing.deadline) : "2027-02-10"}" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="goalMetric">İlerleme Nereden Hesaplansın?</label>
+            <select id="goalMetric">
+              <option value="net_profit" ${metric === "net_profit" ? "selected" : ""}>Net Kâr (Nakit: Tahsilat - Gider)</option>
+              <option value="total_income" ${metric === "total_income" ? "selected" : ""}>Toplam Ciro / Tahsilat</option>
+              <option value="contract_revenue" ${metric === "contract_revenue" ? "selected" : ""}>Anlaşmalı Proje Cirosu</option>
+              <option value="manual" ${metric === "manual" ? "selected" : ""}>Manuel Biriken Tutar (Elle Güncelle)</option>
+            </select>
+          </div>
+          <div class="field ${metric === "manual" ? "" : "hidden"}" id="goalManualWrap" style="margin-bottom:0;">
+            <label for="goalManual">Şu Ana Kadar Biriken Tutar (₺)</label>
+            <input id="goalManual" type="number" step="0.01" min="0" value="${existing ? esc(existing.manual_amount || 0) : "0"}" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close-modal>Vazgeç</button>
+          <button type="submit" id="goalSaveBtn" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    `);
+
+    $("#goalMetric").addEventListener("change", (e) => {
+      $("#goalManualWrap").classList.toggle("hidden", e.target.value !== "manual");
+    });
+
+    $("#goalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("#goalSaveBtn");
+      btn.disabled = true;
+      btn.textContent = "Kaydediliyor...";
+      try {
+        const payload = {
+          title: $("#goalTitle").value.trim(),
+          target_amount: Number($("#goalTarget").value),
+          deadline: $("#goalDeadline").value || null,
+          metric_type: $("#goalMetric").value,
+          manual_amount: $("#goalMetric").value === "manual" ? (Number($("#goalManual").value) || 0) : 0,
+        };
+        if (existing) {
+          const { error } = await db.from("company_goals").update(payload).eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          payload.created_by = state.me.id;
+          payload.is_active = true;
+          const { error } = await db.from("company_goals").insert(payload);
+          if (error) throw error;
+        }
+        closeModal();
+        showToast("Hedef güncellendi.", "success");
+        await loadAllData();
+      } catch (err) {
+        showToast(err.message || "Hedef kaydedilemedi.", "error");
+        btn.disabled = false;
+        btn.textContent = "Kaydet";
+      }
+    });
+  }
+
   // ==================== EVENT BINDING ====================
   function bindTabEvents() {
     document.querySelectorAll("[data-goto-tab]").forEach((el) => {
@@ -1852,6 +2028,9 @@
     });
     document.querySelectorAll("[data-manage-partner]").forEach((el) => {
       el.addEventListener("click", () => openManagePartnerModal(el.dataset.managePartner));
+    });
+    document.querySelectorAll("[data-edit-goal]").forEach((el) => {
+      el.addEventListener("click", () => openGoalModal(el.dataset.editGoal));
     });
     document.querySelectorAll("[data-prefill-transfer]").forEach((el) => {
       el.addEventListener("click", () => {
