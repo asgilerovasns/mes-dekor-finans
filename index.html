@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <!-- MES DEKOR Vector Brand Symbols -->
@@ -114,12 +114,14 @@
 
         <div class="header-controls">
           <button id="headerPendingBtn" type="button" class="pending-pill hidden">
-            <span>Onay Bekleyen</span>
+            <span class="hide-mobile">Onay Bekleyen</span>
+            <span class="show-mobile">Onay</span>
             <span id="headerPendingCount">0</span>
           </button>
 
           <button id="headerAddTxnBtn" type="button" class="btn btn-brass btn-sm">
-            + Gelir / Gider
+            <span class="hide-mobile">+ Gelir / Gider</span>
+            <span class="show-mobile">+ Ekle</span>
           </button>
 
           <button id="userMenuBtn" type="button" class="user-menu-btn" title="Hesap ve şifre ayarları">
@@ -161,18 +163,23 @@
     <!-- Mobile Bottom Navigation -->
     <nav class="mobile-bottom-nav" aria-label="Mobil menü">
       <button type="button" class="mobile-nav-btn is-active" data-tab="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
         <span>Özet</span>
       </button>
       <button type="button" class="mobile-nav-btn" data-tab="projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20"/><path d="M5 20V8l7-4 7 4v12"/><path d="M9 20v-6h6v6"/></svg>
         <span>İşler</span>
       </button>
       <button type="button" class="mobile-nav-btn" data-tab="ledger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
         <span>Defter</span>
       </button>
       <button type="button" class="mobile-nav-btn" data-tab="partners">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         <span>Ortaklar</span>
       </button>
       <button type="button" class="mobile-nav-btn" data-tab="approvals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         <span>Onay</span>
         <span id="mobilePendingDot" class="m-dot hidden">0</span>
       </button>
@@ -190,6 +197,6 @@
   <!-- Pinned official libraries -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>

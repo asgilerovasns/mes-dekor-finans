@@ -492,10 +492,10 @@
           <div class="goal-pct num">%${pct.toFixed(1)}</div>
         </div>
         <div class="goal-meta">
-          <div style="display:flex;gap:16px;flex-wrap:wrap;">
-            <span>Mevcut (${metricLabels[g.metric_type] || "Net Kâr"}): <strong class="num">${formatTL(rawVal)}</strong></span>
-            <span>Hedef: <strong class="num">${formatTL(target)}</strong></span>
-            <span>Kalan: <strong class="num">${formatTL(remaining)}</strong></span>
+          <div class="goal-meta-grid" style="display:flex;gap:16px;flex-wrap:wrap;">
+            <span class="goal-meta-cell">Mevcut (${metricLabels[g.metric_type] || "Net Kâr"}) <strong class="num">${formatTL(rawVal)}</strong></span>
+            <span class="goal-meta-cell">Hedef <strong class="num">${formatTL(target)}</strong></span>
+            <span class="goal-meta-cell">Kalan <strong class="num">${formatTL(remaining)}</strong></span>
           </div>
           ${dailyPaceHtml}
         </div>
@@ -585,13 +585,35 @@
         }).join("")
       : `<tr><td colspan="4" class="ta-center" style="padding:28px;color:var(--ink-muted);">Henüz onaylı hareket bulunmuyor.</td></tr>`;
 
+    const recentMobileCards = recentTxns.length
+      ? recentTxns.map((t) => {
+          const p = partnerById(t.partner_id);
+          const pr = projectById(t.project_id);
+          const isGelir = t.txn_type === "Gelir";
+          return `<div class="m-txn-card">
+            <div class="m-txn-top">
+              <div class="m-txn-title">${esc(t.description)}</div>
+              <div class="m-txn-amount num" style="color:${isGelir ? "var(--profit)" : "var(--expense)"};">${isGelir ? "+" : "-"}${formatTL(t.amount)}</div>
+            </div>
+            <div class="m-txn-meta">
+              <span>${formatDate(t.txn_date)}</span>
+              <span>·</span>
+              <span>${esc(t.category)}</span>
+              <span>·</span>
+              <span>${p ? esc(p.full_name) : "Şirket Kasası"}</span>
+              ${pr ? `<span>· ${esc(pr.name)}</span>` : ""}
+            </div>
+          </div>`;
+        }).join("")
+      : `<div style="padding:24px;text-align:center;color:var(--ink-muted);font-size:0.86rem;">Henüz onaylı hareket bulunmuyor.</div>`;
+
     return `
       <div class="section-header">
         <div>
           <h1>Genel Finans Özeti</h1>
           <p>Onaylanmış tüm ciro, gider, proje ve ortaklık bakiyelerinin canlı görünümü.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="section-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" data-open-project-modal="new">+ Yeni İş / Proje</button>
           <button type="button" class="btn btn-primary btn-sm" data-open-txn-modal="new">+ Gelir / Gider Ekle</button>
         </div>
@@ -614,7 +636,7 @@
         <div class="ledger-metric">
           <div class="metric-label">Toplam Ciro / Tahsilat</div>
           <div class="metric-value num is-profit">${formatTL(m.totalIncome)}</div>
-          <div class="metric-sub">Anlaşmalı proje cirosu: <strong class="num">${formatTL(m.totalContractRevenue)}</strong></div>
+          <div class="metric-sub">Anlaşmalı ciro: <strong class="num">${formatTL(m.totalContractRevenue)}</strong></div>
         </div>
         <div class="ledger-metric">
           <div class="metric-label">Toplam Gider</div>
@@ -635,7 +657,7 @@
               <h2>Son Onaylı Hareketler</h2>
               <button type="button" class="btn btn-outline btn-sm" data-goto-tab="ledger">Tümünü Gör</button>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap desktop-only-table">
               <table class="ledger-table">
                 <thead>
                   <tr>
@@ -648,6 +670,7 @@
                 <tbody>${recentRows}</tbody>
               </table>
             </div>
+            <div class="mobile-card-list">${recentMobileCards}</div>
           </section>
 
           <section class="panel">
@@ -769,7 +792,9 @@
           <h1>Yapılan İşler &amp; Proje Kârlılığı</h1>
           <p>Her projenin cirosu, tahsil edilen tutarı, kalan alacağı ve maliyeti tek ekranda.</p>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-open-project-modal="new">+ Yeni İş / Proje</button>
+        <div class="section-actions-single">
+          <button type="button" class="btn btn-primary btn-sm" data-open-project-modal="new">+ Yeni İş / Proje</button>
+        </div>
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
@@ -854,13 +879,56 @@
         }).join("")
       : `<tr><td colspan="7" class="ta-center" style="padding:36px;color:var(--ink-muted);">Seçili filtrelere uygun kayıt bulunamadı.</td></tr>`;
 
+    const mobileLedgerCards = filtered.length
+      ? filtered.map((t) => {
+          const p = partnerById(t.partner_id);
+          const pr = projectById(t.project_id);
+          const isGelir = t.txn_type === "Gelir";
+          const statusBadge = t.approval_status === "approved"
+            ? ""
+            : t.approval_status === "pending"
+            ? `<span class="badge badge-pending">Onay Bekliyor</span>`
+            : `<span class="badge badge-expense">Reddedildi</span>`;
+          const hasActions = Boolean(t.receipt_path) || isAdmin();
+          return `<article class="m-txn-card">
+            <div class="m-txn-top">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="badge ${isGelir ? "badge-profit" : "badge-expense"}">${esc(t.txn_type)}</span>
+                <span class="num" style="font-size:0.78rem;color:var(--ink-muted);font-weight:600;">${esc(t.code)} · ${formatDate(t.txn_date)}</span>
+                ${statusBadge}
+              </div>
+              <div class="m-txn-amount num" style="color:${isGelir ? "var(--profit)" : "var(--expense)"};">
+                ${isGelir ? "+" : "-"}${formatTL(t.amount)}
+              </div>
+            </div>
+            <div class="m-txn-title">${esc(t.description)}</div>
+            <div class="m-txn-meta">
+              <span>${esc(t.category)}</span>
+              <span>·</span>
+              <span>${p ? esc(p.full_name) : "Şirket Kasası"}</span>
+              ${pr ? `<span>· ${esc(pr.name)}</span>` : ""}
+              ${t.counterparty ? `<span>· ${esc(t.counterparty)}</span>` : ""}
+              ${t.payment_method !== "Belirtilmedi" ? `<span>· ${esc(t.payment_method)}</span>` : ""}
+            </div>
+            ${t.notes ? `<div class="cell-sub">${esc(t.notes)}</div>` : ""}
+            ${hasActions ? `<div class="m-txn-foot">
+              <div class="row-actions">
+                ${t.receipt_path ? `<button type="button" class="icon-btn" data-view-receipt="${esc(t.receipt_path)}">Fişi Gör</button>` : ""}
+                ${isAdmin() ? `<button type="button" class="icon-btn" data-edit-txn="${t.id}">Düzenle</button>` : ""}
+                ${isAdmin() ? `<button type="button" class="icon-btn is-danger" data-delete-txn="${t.id}">Sil</button>` : ""}
+              </div>
+            </div>` : ""}
+          </article>`;
+        }).join("")
+      : `<div style="padding:30px 16px;text-align:center;color:var(--ink-muted);font-size:0.88rem;">Seçili filtrelere uygun kayıt bulunamadı.</div>`;
+
     return `
       <div class="section-header">
         <div>
           <h1>Gelir &amp; Gider Tablosu</h1>
           <p>Filtrelenen toplam: <strong class="num" style="color:var(--profit);">Gelir ${formatTL(sumGelir)}</strong> · <strong class="num" style="color:var(--expense);">Gider ${formatTL(sumGider)}</strong> · <strong class="num">Net ${formatTL(sumGelir - sumGider, true)}</strong></p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="section-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-outline btn-sm" id="ledgerExportBtn">Excel İndir (.xlsx)</button>
           <button type="button" class="btn btn-primary btn-sm" data-open-txn-modal="new">+ Gelir / Gider Ekle</button>
         </div>
@@ -895,7 +963,7 @@
           </select>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap desktop-only-table">
           <table class="ledger-table">
             <thead>
               <tr>
@@ -911,6 +979,7 @@
             <tbody>${rows}</tbody>
           </table>
         </div>
+        <div class="mobile-card-list">${mobileLedgerCards}</div>
       </section>
     `;
   }
@@ -1005,13 +1074,34 @@
         }).join("")
       : `<tr><td colspan="${isAdmin() ? 6 : 5}" class="ta-center" style="padding:26px;color:var(--ink-muted);">Henüz ortaklar arası mahsuplaşma transferi kaydedilmedi.</td></tr>`;
 
+    const transferMobileCards = m.approvedTransfers.length
+      ? m.approvedTransfers.map((tr) => {
+          const fromP = partnerById(tr.from_partner_id);
+          const toP = partnerById(tr.to_partner_id);
+          return `<div class="m-txn-card">
+            <div class="m-txn-top">
+              <div class="m-txn-title">${fromP ? esc(fromP.full_name) : "—"} → ${toP ? esc(toP.full_name) : "—"}</div>
+              <div class="m-txn-amount num">${formatTL(tr.amount)}</div>
+            </div>
+            <div class="m-txn-meta">
+              <span>${formatDate(tr.transfer_date)}</span>
+              <span>·</span>
+              <span>${esc(tr.notes || "Mahsuplaşma ödemesi")}</span>
+            </div>
+            ${isAdmin() ? `<div class="m-txn-foot"><div class="row-actions"><button type="button" class="icon-btn is-danger" data-delete-transfer="${tr.id}">Sil</button></div></div>` : ""}
+          </div>`;
+        }).join("")
+      : `<div style="padding:24px;text-align:center;color:var(--ink-muted);font-size:0.86rem;">Henüz ortaklar arası mahsuplaşma transferi kaydedilmedi.</div>`;
+
     return `
       <div class="section-header">
         <div>
           <h1>3 Ortak Hesabı &amp; Mahsuplaşma</h1>
           <p>Eşit (%33,3 × 3) ortaklık payına göre kimin ne kadar harcadığı, net kâr payı ve giriş yetkileri.</p>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-open-transfer-modal="new">+ Mahsuplaşma Ödemesi Ekle</button>
+        <div class="section-actions-single">
+          <button type="button" class="btn btn-primary btn-sm" data-open-transfer-modal="new">+ Mahsuplaşma Ödemesi Ekle</button>
+        </div>
       </div>
 
       <div class="partners-grid">${cards}</div>
@@ -1021,9 +1111,9 @@
       <section class="panel">
         <div class="panel-head">
           <h2>Ortaklar Arası Transfer Geçmişi</h2>
-          <span class="panel-head-sub">Şirket ciro ve giderini etkilemeden sadece ortak dengesini eşitler</span>
+          <span class="panel-head-sub hide-mobile">Şirket ciro ve giderini etkilemeden sadece ortak dengesini eşitler</span>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap desktop-only-table">
           <table class="ledger-table">
             <thead>
               <tr>
@@ -1038,6 +1128,7 @@
             <tbody>${transferRows}</tbody>
           </table>
         </div>
+        <div class="mobile-card-list">${transferMobileCards}</div>
       </section>
     `;
   }
